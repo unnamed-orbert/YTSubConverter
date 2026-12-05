@@ -29,6 +29,9 @@ namespace YTSubConverter.Shared
                     parsedArgs.ForVisualization,
                     textMeasurer
                 );
+                if (destinationDoc is YttDocument yttDoc)
+                    yttDoc.SamiTags = parsedArgs.SamiTags;
+
                 destinationDoc.Save(parsedArgs.DestinationFilePath);
             }
             catch (Exception ex)
@@ -50,6 +53,10 @@ namespace YTSubConverter.Shared
                     {
                         case "--visual":
                             parsedArgs.ForVisualization = true;
+                            break;
+
+                        case "--sami":
+                            parsedArgs.SamiTags = true;
                             break;
                     }
                 }
@@ -80,6 +87,7 @@ namespace YTSubConverter.Shared
                         ".sbv" => ".srt",
                         ".ytt" => ".reverse.ass",
                         ".srv3" => ".ass",
+                        ".json3" => ".ass",
                         _ => ".ytt"
                     };
                 parsedArgs.DestinationFilePath = PathUtil.ToSafePath(Path.ChangeExtension(parsedArgs.SourceFilePath, destinationExtension));
@@ -95,6 +103,15 @@ namespace YTSubConverter.Shared
         private class Arguments
         {
             public bool ForVisualization
+            {
+                get;
+                set;
+            }
+
+            /// <summary>
+            /// Experimental: SAMI tags for bold/italic/underline in the mobile app (see <see cref="YttDocument.SamiTags"/>)
+            /// </summary>
+            public bool SamiTags
             {
                 get;
                 set;

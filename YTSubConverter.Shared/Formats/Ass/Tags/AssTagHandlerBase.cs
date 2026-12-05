@@ -17,6 +17,12 @@ namespace YTSubConverter.Shared.Formats.Ass.Tags
             get;
         }
 
+        /// <summary>
+        /// For whole-line tags: only the first tag of a group counts in a line. Tags that share a group
+        /// (like \pos and \move, or \fad and \fade) exclude each other, as in libass/VSFilter.
+        /// </summary>
+        public virtual string WholeLineGroup => Tag;
+
         public abstract void Handle(AssTagContext context, string arg);
 
         protected static bool TryParseInt(string arg, out int value)
