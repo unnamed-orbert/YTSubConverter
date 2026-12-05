@@ -183,6 +183,12 @@
   <data name="SamiTags" xml:space="preserve">
     <value>Negrito/itálico/sublinhado no celular (SAMI, experimental)</value>
   </data>
+  <data name="FadeShadow" xml:space="preserve">
+    <value>Fade sem rastro de sombra (40%)</value>
+  </data>
+  <data name="FadeShadowTooltip" xml:space="preserve">
+    <value>No fade, o contorno vai para a cor do texto e as sombras escuras acompanham a opacidade do texto; abaixo de 40%, a sombra e o contorno saem. Sem isso, o YouTube deixa um contorno opaco em volta do texto que está sumindo.</value>
+  </data>
   <data name="SamiTagsTooltip" xml:space="preserve">
     <value>Esconde tags SAMI no .ytt para o app de celular mostrar negrito, itálico e sublinhado. Experimental: não foi testado na TV, e o YouTube pode mudar esse comportamento.</value>
   </data>

@@ -61,6 +61,8 @@ namespace YTSubConverter.UI.Win
             _chkAutoConvert.Text = Resources.Autoconvert;
             _chkSamiTags.Text = Resources.SamiTags;
             _toolTip.SetToolTip(_chkSamiTags, Resources.SamiTagsTooltip);
+            _chkFadeShadow.Text = Resources.FadeShadow;
+            _toolTip.SetToolTip(_chkFadeShadow, Resources.FadeShadowTooltip);
             _btnConvert.Text = Resources.Convert;
 
             _dlgOpenSubtitles.Filter = Resources.SubtitleFileFilter;
@@ -459,7 +461,10 @@ namespace YTSubConverter.UI.Win
                 }
 
                 if (outputDoc is YttDocument outputYttDoc)
+                {
                     outputYttDoc.SamiTags = _chkSamiTags.Checked;
+                    outputYttDoc.FadeShadowCutoff = _chkFadeShadow.Checked ? 40 : (int?)null;
+                }
 
                 string outputFilePath = Path.ChangeExtension(_txtInputFile.Text, outputExtension);
                 outputDoc.Save(outputFilePath);

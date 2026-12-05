@@ -123,6 +123,12 @@
   <data name="SamiTags" xml:space="preserve">
     <value>Bold/italic/underline on phones (SAMI, experimental)</value>
   </data>
+  <data name="FadeShadow" xml:space="preserve">
+    <value>No shadow trail on fades (40%)</value>
+  </data>
+  <data name="FadeShadowTooltip" xml:space="preserve">
+    <value>While a line fades, the outline goes to the text color and dark shadows follow the text opacity; below 40% opacity, the shadows and outline are removed. Without this, YouTube keeps an opaque outline around the fading text.</value>
+  </data>
   <data name="SamiTagsTooltip" xml:space="preserve">
     <value>Hides SAMI tags in the .ytt so the mobile app shows bold, italic and underline. Experimental: untested on TVs, and YouTube may change this behavior.</value>
   </data>

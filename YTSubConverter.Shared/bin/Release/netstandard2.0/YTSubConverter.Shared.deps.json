@@ -1,0 +1,56 @@
+{
+  "runtimeTarget": {
+    "name": ".NETStandard,Version=v2.0/",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETStandard,Version=v2.0": {},
+    ".NETStandard,Version=v2.0/": {
+      "YTSubConverter.Shared/1.0.0": {
+        "runtime": {
+          "YTSubConverter.Shared.dll": {}
+        },
+        "resources": {
+          "es/YTSubConverter.Shared.resources.dll": {
+            "locale": "es"
+          },
+          "ja/YTSubConverter.Shared.resources.dll": {
+            "locale": "ja"
+          },
+          "ko/YTSubConverter.Shared.resources.dll": {
+            "locale": "ko"
+          },
+          "ms/YTSubConverter.Shared.resources.dll": {
+            "locale": "ms"
+          },
+          "pl/YTSubConverter.Shared.resources.dll": {
+            "locale": "pl"
+          },
+          "pt/YTSubConverter.Shared.resources.dll": {
+            "locale": "pt"
+          },
+          "ru/YTSubConverter.Shared.resources.dll": {
+            "locale": "ru"
+          },
+          "vi/YTSubConverter.Shared.resources.dll": {
+            "locale": "vi"
+          },
+          "zh-Hans/YTSubConverter.Shared.resources.dll": {
+            "locale": "zh-Hans"
+          },
+          "zh-Hant/YTSubConverter.Shared.resources.dll": {
+            "locale": "zh-Hant"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "YTSubConverter.Shared/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

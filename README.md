@@ -208,6 +208,8 @@ In addition, you can specify the `--visual` option for visually accurate .ytt/.s
 
 The input format is recognized by the file's content, so a file with a missing or wrong extension still works. Besides the formats above, YouTube's .json3 (what the player downloads, read only), .vtt (WebVTT, read and write) and YouTube's own .ttml are accepted; see [Changes in this fork](#changes-in-this-fork).
 
+The `--fade-shadow[=percent]` option removes the dark trail around fading text (see [Changes in this fork](#changes-in-this-fork)).
+
 The experimental `--sami` option hides SAMI tags in the .ytt so the mobile app shows bold/italic/underline (see [Changes in this fork](#changes-in-this-fork)).
 
 On macOS, you can run `YTSubConverter.app/Contents/MacOS/YTSubConverter` from the terminal. While it's also possible to run YTSubConverter.app itself using the `open` command, you won't get any console output in this case.
@@ -253,6 +255,10 @@ These changes come from the [JavaScript port](https://github.com/unnamed-orbert/
 * Only the first `\pos` or `\move`, and the first `\fad` or `\fade`, of a line counts.
 * `\kf`, `\K` and `\ko` are read (they used to be ignored, and the syllables after them lost their timing). `\kf`/`\K` change the syllable gradually from the secondary to the primary color over its duration (.ytt can't fill from left to right), and `\ko` hides the outline of syllables that haven't been sung yet.
 * A `\move` that ends exactly when the next animation starts (for example the `\fad` out) now reaches its destination.
+* Color and alpha are separate in `\t`: a `\t(\alpha)` and a `\t(\c)` run together, and a fixed tag after a `\t` only fixes its own part. For example, in `{\alpha&HFF&\t(0,20,\alpha&H00&)\c&H3B3B3B&}P` the letter used to never appear, and in `{\t(\3c&HAF00B2&)}{\alpha&HFF&\t(0,40,\alpha&H00&)}A` the outline color used to stop changing.
+
+**Fades without a shadow trail (on by default in the Windows UI, `--fade-shadow[=40]` on the command line)**
+* YouTube has no shadow opacity, so a fading line keeps an opaque outline around the transparent text, leaving a dark trail. With this option, the outline goes from its own color to the text color while the text fades down to 40%, dark shadows follow the text opacity, and below 40% the shadows and outline are removed so the text fades out alone, like in Aegisub.
 
 **SAMI trick (experimental, off by default)**
 The mobile app ignores the bold/italic/underline of the .ytt pens, but it does read SAMI tags (`<b>`, `<i>`, `<u>`) written in the text. With `--sami` (or `YttDocument.SamiTags`), these tags are hidden in the parenthesis of an invisible ruby group, and each line starts with an empty section so the browser ignores them; on PC, the formatting still comes from the pen. This is the idea from issue #101. It hasn't been tested on TVs/consoles (the tags might show up as text there), and YouTube could change this behavior and break published subtitles. Reading a .ytt removes the groups again.
