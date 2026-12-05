@@ -54,6 +54,23 @@ namespace YTSubConverter.Shared.Formats
             set;
         }
 
+        /// <summary>
+        /// Off by default (null): the opacity of the text, in percent, below which a fading line loses its shadows
+        /// and outline (40 is a good value). YouTube has no shadow opacity, so a fading line normally keeps an opaque
+        /// black outline around transparent text, leaving a dark trail. With this set:
+        /// - while the text fades down to the cutoff, the outline's color goes from its own color to the text color;
+        /// - dark offset shadows (soft, hard, bevel) become the automatic #222222 shadow, which follows the text opacity;
+        /// - below the cutoff, all shadows are removed and the text fades out alone, like in libass;
+        /// - a line duplicated for multiple shadow types gets a fraction of the text opacity in each copy,
+        ///   so the copies add up to the requested opacity.
+        /// See <see cref="LetShadowsFollowText"/>.
+        /// </summary>
+        public int? FadeShadowCutoff
+        {
+            get;
+            set;
+        }
+
         private readonly HashSet<Line> _samiTagLines = [];
 
         private void Load(TextReader reader)
@@ -475,6 +492,7 @@ namespace YTSubConverter.Shared.Formats
         private void LimitColors(int lineIndex)
         {
             Line line = Lines[lineIndex];
+            int numLayers = Math.Max(1, line.Sections.Max(s => s.ShadowColors.Count));
             foreach (Section section in line.Sections)
             {
                 if ((section.ForeColor.ToArgb() & 0xFFFFFF) == 0xFFFFFF)
@@ -486,8 +504,14 @@ namespace YTSubConverter.Shared.Formats
                 if (section.BackColor.A == 255)
                     section.BackColor = ColorUtil.ChangeAlpha(section.BackColor, 254);
 
+                if (FadeShadowCutoff != null && section.ForeColor.A < FadeShadowCutoff.Value / 100f * 255)
+                    section.ShadowColors.Clear();
+
                 // Remove invisible shadows
                 section.ShadowColors.RemoveAll((t, c) => c.A == 0);
+
+                if (FadeShadowCutoff != null)
+                    LetShadowsFollowText(section, numLayers);
 
                 // YouTube doesn't have a shadow opacity attribute, so explicitly set the opacity to 254 to avoid creating
                 // superfluous <pen>s later on (pens that only differ in shadow opacity). The exception is #222222 which
@@ -507,6 +531,92 @@ namespace YTSubConverter.Shared.Formats
                     section.ShadowColors[shadowType] = ColorUtil.ChangeAlpha(section.ShadowColors[shadowType], 254);
                 }
             }
+        }
+
+        /// <summary>
+        /// Used with <see cref="FadeShadowCutoff"/>. YouTube has no shadow opacity: a shadow with an "ec" color is
+        /// opaque (but its color can change every frame), and a shadow without one is #222222 with the opacity of the text.
+        /// A shadow that should be transparent (fade, \ytkt(Fade) karaoke, \t of alpha: its opacity is closer to that of
+        /// the text than to opaque) is handled like this: the outline (Glow) goes from its own color to the text color
+        /// while the text fades down to the cutoff; dark offset shadows become #222222 and follow the text, colored ones
+        /// stay as they are (in the text color they'd become a light blur around the letters); below the cutoff, all
+        /// shadows are removed and the text fades out alone.
+        /// </summary>
+        private void LetShadowsFollowText(Section section, int numLayers)
+        {
+            Color text = section.ForeColor;
+            int textAlpha = text.A;
+
+            // With N shadow types, the line is drawn N times, each copy with a fraction of the text opacity
+            double copyAlpha = numLayers > 1 && textAlpha < 254 ? 255 * (1 - Math.Pow(1 - textAlpha / 255.0, 1.0 / numLayers)) : textAlpha;
+            double cutoff = FadeShadowCutoff.Value / 100.0 * 255;
+
+            foreach (KeyValuePair<ShadowType, Color> shadowColor in section.ShadowColors.ToList())
+            {
+                ShadowType type = shadowColor.Key;
+                Color color = shadowColor.Value;
+                if (color.A >= 254 || Math.Abs(color.A - textAlpha) >= Math.Abs(color.A - 254))
+                    continue;
+
+                if (textAlpha < cutoff || text.IsEmpty)
+                {
+                    section.ShadowColors.Remove(type);
+                    continue;
+                }
+
+                if (type != ShadowType.Glow)
+                {
+                    if (IsNearAutoEdgeColor(color))
+                        section.ShadowColors[type] = Color.FromArgb(textAlpha, 0x22, 0x22, 0x22);
+
+                    continue;
+                }
+
+                // r = 1 for an opaque outline, 0 at the cutoff: the outline reaches the text color exactly at the cutoff.
+                // The outline is opaque and drawn below the text. If it's darker than the text, it shows through the
+                // still transparent text of each copy and the letters would flash dark for a frame: then r doesn't go
+                // past what the text opacity of each copy allows. If it's lighter (black text with a colored outline),
+                // it's what makes the text visible, so it keeps its own opacity.
+                bool darkerOutline = GetLuminance(color) < GetLuminance(text);
+                double r = ((darkerOutline ? Math.Min(color.A, copyAlpha) : color.A) - cutoff) / (254 - cutoff);
+                r = Math.Max(0, Math.Min(1, r));
+                int Mix(int from, int to) => (int)Math.Round(to + (from - to) * r, MidpointRounding.AwayFromZero);
+                section.ShadowColors[type] = Color.FromArgb(254, Mix(color.R, text.R), Mix(color.G, text.G), Mix(color.B, text.B));
+            }
+        }
+
+        private static double GetLuminance(Color color)
+        {
+            return 0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B;
+        }
+
+        /// <summary>
+        /// A black or dark gray shadow: replacing it by the automatic one (#222222) doesn't visibly change its color
+        /// </summary>
+        private static bool IsNearAutoEdgeColor(Color color)
+        {
+            return color.R <= 0x44 && color.G <= 0x44 && color.B <= 0x44;
+        }
+
+        /// <summary>
+        /// Used with <see cref="FadeShadowCutoff"/>. The N copies of a line with N shadow types draw the text N times,
+        /// so a text with opacity a shows up as 1 - (1 - a)^N. Give each copy the fraction that adds up to the requested
+        /// opacity. The automatic shadow (#222222 without "ec") follows the text opacity, so it gets the same fraction.
+        /// </summary>
+        private static void SplitTextOpacity(Section section, int numLayers)
+        {
+            int alpha = section.ForeColor.A;
+            if (alpha == 0 || alpha >= 254)
+                return;
+
+            int layerAlpha = Math.Max(1, (int)Math.Round(255 * (1 - Math.Pow(1 - alpha / 255.0, 1.0 / numLayers)), MidpointRounding.AwayFromZero));
+            foreach (KeyValuePair<ShadowType, Color> shadowColor in section.ShadowColors.ToList())
+            {
+                if ((shadowColor.Value.ToArgb() & 0xFFFFFF) == 0x222222 && shadowColor.Value.A == alpha)
+                    section.ShadowColors[shadowColor.Key] = ColorUtil.ChangeAlpha(shadowColor.Value, layerAlpha);
+            }
+
+            section.ForeColor = ColorUtil.ChangeAlpha(section.ForeColor, layerAlpha);
         }
 
         /// <summary>
@@ -542,6 +652,9 @@ namespace YTSubConverter.Shared.Formats
                 {
                     Section section = shadowLine.Sections[sectionIdx];
                     List<ShadowType> sectionLayerShadowTypes = lineLayerShadowTypes[sectionIdx];
+
+                    if (FadeShadowCutoff != null)
+                        SplitTextOpacity(section, maxNumShadows);
 
                     if (layerIdx > 0)
                         section.BackColor = Color.Empty;

@@ -30,7 +30,10 @@ namespace YTSubConverter.Shared
                     textMeasurer
                 );
                 if (destinationDoc is YttDocument yttDoc)
+                {
                     yttDoc.SamiTags = parsedArgs.SamiTags;
+                    yttDoc.FadeShadowCutoff = parsedArgs.FadeShadowCutoff;
+                }
 
                 destinationDoc.Save(parsedArgs.DestinationFilePath);
             }
@@ -57,6 +60,16 @@ namespace YTSubConverter.Shared
 
                         case "--sami":
                             parsedArgs.SamiTags = true;
+                            break;
+
+                        case "--fade-shadow":
+                            parsedArgs.FadeShadowCutoff = 40;
+                            break;
+
+                        default:
+                            if (arg.StartsWith("--fade-shadow=") && int.TryParse(arg.Substring("--fade-shadow=".Length), out int cutoff))
+                                parsedArgs.FadeShadowCutoff = Math.Max(0, Math.Min(100, cutoff));
+
                             break;
                     }
                 }
@@ -112,6 +125,15 @@ namespace YTSubConverter.Shared
             /// Experimental: SAMI tags for bold/italic/underline in the mobile app (see <see cref="YttDocument.SamiTags"/>)
             /// </summary>
             public bool SamiTags
+            {
+                get;
+                set;
+            }
+
+            /// <summary>
+            /// --fade-shadow[=percent]: no shadow trail on fades (see <see cref="YttDocument.FadeShadowCutoff"/>)
+            /// </summary>
+            public int? FadeShadowCutoff
             {
                 get;
                 set;

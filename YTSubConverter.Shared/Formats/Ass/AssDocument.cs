@@ -541,7 +541,7 @@ namespace YTSubConverter.Shared.Formats.Ass
                 foreach (SecondaryColorAnimation anim in section.Animations.OfType<SecondaryColorAnimation>().ToList())
                 {
                     section.Animations.Remove(anim);
-                    section.Animations.Add(new ForeColorAnimation(anim.StartTime, anim.StartColor, anim.EndTime, anim.EndColor, anim.Acceleration));
+                    section.Animations.Add(new ForeColorAnimation(anim.StartTime, anim.StartColor, anim.EndTime, anim.EndColor, anim.Acceleration) { Channel = anim.Channel });
                 }
 
                 if (section.ForeColor.A == 0 && !section.Animations.OfType<ForeColorAnimation>().Any())
