@@ -13,6 +13,7 @@ namespace YTSubConverter.Shared.Formats
     public class YttDocument : SubtitleDocument
     {
         private const string ZeroWidthSpace = "\x200B";
+        private const string ZeroWidthJoiner = "\x200D";
         private const string PaddingSpace = "\x200B \x200B"; // Surround with zwsp's so we can recognize and remove it during reverse conversion
 
         private static readonly Size ReferenceVideoDimensions = new(1280, 720);
@@ -42,6 +43,18 @@ namespace YTSubConverter.Shared.Formats
         {
             Load(reader);
         }
+
+        /// <summary>
+        /// Experimental, off by default: hide SAMI tags (&lt;b&gt;, &lt;i&gt;, &lt;u&gt;) in ruby parentheses so the
+        /// mobile app shows bold/italic/underline, which it otherwise ignores. See <see cref="AddSamiTags(Line)"/>.
+        /// </summary>
+        public bool SamiTags
+        {
+            get;
+            set;
+        }
+
+        private readonly HashSet<Line> _samiTagLines = [];
 
         private void Load(TextReader reader)
         {
@@ -235,6 +248,7 @@ namespace YTSubConverter.Shared.Formats
 
             Section linePen = GetItemAtIndexSafe(pens, elem.GetIntAttribute("p"));
             line.Sections.AddRange(ReadSections(elem, pens, linePen));
+            RemoveSamiTags(line);
             UndoWorkarounds(line);
             return line;
         }
@@ -331,6 +345,14 @@ namespace YTSubConverter.Shared.Formats
                 LimitColors(i);
                 i += ExpandLineForMultiShadows(i) - 1;
                 i += ExpandLineForDarkText(i) - 1;
+            }
+
+            if (SamiTags)
+            {
+                foreach (Line line in Lines)
+                {
+                    AddSamiTags(line);
+                }
             }
 
             ApplyManualLinePadding();
@@ -829,9 +851,19 @@ namespace YTSubConverter.Shared.Formats
                 // The server will remove the "p" (pen ID) attribute of the first section unless the line has text that's not part of any section.
                 // We use a zero-width space after the first section to avoid visual impact.
                 int multiSectionWorkaroundIdx = line.Sections[0].RubyPart == RubyPart.None ? 0 : 3;
+
+                // SAMI trick: an empty section at the start makes the browser ignore the SAMI tags in the text
+                bool samiTags = _samiTagLines.Contains(line);
+                if (samiTags)
+                {
+                    writer.WriteStartElement("s");
+                    writer.WriteAttributeString("p", penIds[line.Sections[0]].ToString());
+                    writer.WriteFullEndElement();
+                }
+
                 for (int i = 0; i < line.Sections.Count; i++)
                 {
-                    WriteSection(writer, line.Sections[i], penIds);
+                    WriteSection(writer, line.Sections[i], penIds, samiTags);
                     if (i == multiSectionWorkaroundIdx)
                         writer.WriteValue(ZeroWidthSpace);
                 }
@@ -840,7 +872,7 @@ namespace YTSubConverter.Shared.Formats
             writer.WriteEndElement();
         }
 
-        private void WriteSection(XmlWriter writer, Section section, Dictionary<Section, int> penIds)
+        private void WriteSection(XmlWriter writer, Section section, Dictionary<Section, int> penIds, bool fullEndElement = false)
         {
             writer.WriteStartElement("s");
             writer.WriteAttributeString("p", penIds[section].ToString());
@@ -849,7 +881,135 @@ namespace YTSubConverter.Shared.Formats
                 writer.WriteAttributeString("t", ((int)section.StartOffset.TotalMilliseconds).ToString());
 
             WriteSectionValue(writer, section);
-            writer.WriteEndElement();
+            if (fullEndElement)
+                writer.WriteFullEndElement();
+            else
+                writer.WriteEndElement();
+        }
+
+        // SAMI trick (experimental, off by default), from https://github.com/arcusmaximus/YTSubConverter/issues/101.
+        // The mobile app doesn't show the bold/underline of the pen (b="1"/u="1"), but it does interpret SAMI tags
+        // written in the text (&lt;b&gt;), as it does for uploaded .srt files. In the browser they become tags too and
+        // YouTube adds line breaks around them; an empty <s> at the start of the line makes the browser ignore them.
+        // To keep them from showing up as text in the browser, they go in the parenthesis of a ruby group (hidden on PC):
+        // base = ZWJ, parenthesis = the tags, ruby text empty, parenthesis empty. The mobile app has no ruby and shows
+        // everything in sequence, so it reads the tags. On PC, the bold still comes from the pen.
+        // Risks: the behavior on TV/consoles is unknown (the tags may show up as text), and YouTube may change this
+        // and break subtitles that were already published.
+
+        private static readonly (string Tag, Func<Section, bool> IsSet)[] SamiTagTypes =
+            [
+                ("b", s => s.Bold),
+                ("i", s => s.Italic),
+                ("u", s => s.Underline)
+            ];
+
+        /// <summary>
+        /// Surrounds the sections that have bold/italic/underline in their pen with SAMI tags. An existing ruby group
+        /// (base + 3) counts as one unit.
+        /// </summary>
+        private void AddSamiTags(Line line)
+        {
+            if (line.VerticalTextType == VerticalTextType.Positioned)
+                return;
+
+            if (!line.Sections.Any(s => SamiTagTypes.Any(t => t.IsSet(s))))
+                return;
+
+            List<Section> result = [];
+            List<string> openTags = [];
+
+            void ChangeTags(Section template, List<string> wantedTags)
+            {
+                int keep = 0;
+                while (keep < openTags.Count && wantedTags.Contains(openTags[keep]))
+                {
+                    keep++;
+                }
+
+                StringBuilder tags = new();
+                while (openTags.Count > keep)
+                {
+                    tags.Append($"</{openTags[openTags.Count - 1]}>");
+                    openTags.RemoveAt(openTags.Count - 1);
+                }
+
+                foreach (string tag in wantedTags)
+                {
+                    if (openTags.Contains(tag))
+                        continue;
+
+                    tags.Append($"<{tag}>");
+                    openTags.Add(tag);
+                }
+
+                if (tags.Length > 0)
+                    result.AddRange(CreateSamiGroup(template, tags.ToString()));
+            }
+
+            int i = 0;
+            Section last = line.Sections[0];
+            while (i < line.Sections.Count)
+            {
+                Section section = line.Sections[i];
+                int size = section.RubyPart == RubyPart.Base ? 4 : 1;
+                ChangeTags(section, SamiTagTypes.Where(t => t.IsSet(section)).Select(t => t.Tag).ToList());
+                result.AddRange(line.Sections.Skip(i).Take(size));
+                last = section;
+                i += size;
+            }
+            ChangeTags(last, []);
+
+            line.Sections.Clear();
+            line.Sections.AddRange(result);
+            _samiTagLines.Add(line);
+        }
+
+        /// <summary>
+        /// Ruby group (4 sections) that carries the tags in its parenthesis. The format is always the same (invisible)
+        /// so the groups of the whole file only need 3 pens; only the karaoke timing comes from the neighboring section.
+        /// </summary>
+        private static IEnumerable<Section> CreateSamiGroup(Section template, string tags)
+        {
+            Section Create(string text, RubyPart rubyPart)
+            {
+                return new Section(text)
+                       {
+                           ForeColor = Color.FromArgb(0, 0, 0, 0),
+                           BackColor = Color.Empty,
+                           RubyPart = rubyPart,
+                           StartOffset = template.StartOffset
+                       };
+            }
+
+            yield return Create(ZeroWidthJoiner, RubyPart.Base);
+            yield return Create(tags, RubyPart.Parenthesis);
+            yield return Create("", RubyPart.TextBefore);
+            yield return Create("", RubyPart.Parenthesis);
+        }
+
+        /// <summary>
+        /// Removes the groups of the SAMI trick when reading (the bold/underline is still in the pen)
+        /// </summary>
+        private static void RemoveSamiTags(Line line)
+        {
+            List<Section> sections = line.Sections;
+            bool found = false;
+            for (int i = 0; i + 3 < sections.Count; i++)
+            {
+                if (sections[i].RubyPart == RubyPart.Base && sections[i].Text == ZeroWidthJoiner &&
+                    sections[i + 1].RubyPart == RubyPart.Parenthesis && Regex.IsMatch(sections[i + 1].Text, @"^(?:</?[biu]>)+$") &&
+                    sections[i + 2].Text == "" &&
+                    sections[i + 3].RubyPart == RubyPart.Parenthesis && sections[i + 3].Text == "")
+                {
+                    sections.RemoveRange(i, 4);
+                    found = true;
+                    i--;
+                }
+            }
+
+            if (found && sections.Count > 1 && sections[0].Text == "")
+                sections.RemoveAt(0);
         }
 
         private void WriteSectionValue(XmlWriter writer, Section section)

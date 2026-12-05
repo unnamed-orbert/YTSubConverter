@@ -46,6 +46,7 @@
   <ItemGroup>
     <Compile Include="Ass\AssIntegrationTests.cs" />
     <Compile Include="Ass\AssTagFixTests.cs" />
+    <Compile Include="YttSamiTagsTests.cs" />
     <Compile Include="IntegrationTestsBase.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Ttml\TtmlColorTests.cs" />
