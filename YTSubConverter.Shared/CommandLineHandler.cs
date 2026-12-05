@@ -87,6 +87,7 @@ namespace YTSubConverter.Shared
                         ".sbv" => ".srt",
                         ".ytt" => ".reverse.ass",
                         ".srv3" => ".ass",
+                        ".json3" => ".ass",
                         _ => ".ytt"
                     };
                 parsedArgs.DestinationFilePath = PathUtil.ToSafePath(Path.ChangeExtension(parsedArgs.SourceFilePath, destinationExtension));

@@ -1067,7 +1067,7 @@ namespace YTSubConverter.Shared.Formats
             return realScale;
         }
 
-        private static int GetYouTubeFontScale(float realScale)
+        internal static int GetYouTubeFontScale(float realScale)
         {
             float yttScale = Math.Max(1 + (realScale - 1) * 4, 0);
             return (int)Math.Round(yttScale * 100);
@@ -1237,7 +1237,7 @@ namespace YTSubConverter.Shared.Formats
                    };
         }
 
-        private static int GetFontStyleId(string font)
+        internal static int GetFontStyleId(string font)
         {
             switch (font?.ToLower())
             {
