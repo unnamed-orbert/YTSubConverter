@@ -59,6 +59,8 @@ namespace YTSubConverter.UI.Win
             _lblCurrentWordShadowColor.Text = Resources.KaraokeShadowColor;
             UpdateBackgroundImageButton();
             _chkAutoConvert.Text = Resources.Autoconvert;
+            _chkSamiTags.Text = Resources.SamiTags;
+            _toolTip.SetToolTip(_chkSamiTags, Resources.SamiTagsTooltip);
             _btnConvert.Text = Resources.Convert;
 
             _dlgOpenSubtitles.Filter = Resources.SubtitleFileFilter;
@@ -455,6 +457,9 @@ namespace YTSubConverter.UI.Win
                         break;
                     }
                 }
+
+                if (outputDoc is YttDocument outputYttDoc)
+                    outputYttDoc.SamiTags = _chkSamiTags.Checked;
 
                 string outputFilePath = Path.ChangeExtension(_txtInputFile.Text, outputExtension);
                 outputDoc.Save(outputFilePath);
